@@ -6,7 +6,7 @@ import { gsap } from "gsap";
   down and stops with the page. Give it the tiles in laying order; call it again after a redraw.
   With reduced motion they are all in place from the start.
 */
-export function tileLayer({ trigger, start, end, curve = 1, onLay }) {
+export function tileLayer({ trigger, start, end, curve = 1, glide = 0.2, onLay }) {
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const state = { p: still ? 1 : 0 };
   let tiles = [], shown = [];
@@ -24,7 +24,7 @@ export function tileLayer({ trigger, start, end, curve = 1, onLay }) {
     onLay?.(Math.min(tiles.length, Math.max(0, front - several / 2)));
   };
   if (!still) {
-    gsap.to(state, { p: 1, ease: "none", onUpdate: lay, scrollTrigger: { trigger, start, end, scrub: 0.2, invalidateOnRefresh: false } });
+    gsap.to(state, { p: 1, ease: "none", onUpdate: lay, scrollTrigger: { trigger, start, end, scrub: glide, invalidateOnRefresh: false } });
   }
   return (next) => { tiles = [...next]; shown = []; lay(); };
 }

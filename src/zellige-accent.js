@@ -131,8 +131,8 @@ export function mountZelligeAccent(section) {
     bed.setAttribute("r", (BED + inner) / 2);
     bed.setAttribute("stroke-width", BED - inner);
   };
-  // done when the bottom of the section reaches the bottom of the screen
-  const setTiles = tileLayer({ trigger: section, start: "bottom 130%", end: "bottom 100%", onLay: spread });
+  // laid while the corner travels up the screen: the first tile when it has come into view, the last near the top
+  const setTiles = tileLayer({ trigger: section, start: "bottom 106%", end: "bottom 38%", glide: 0.6, onLay: spread });
   let drawn = "";
   const draw = () => {
     const key = `${section.clientWidth}x${section.clientHeight}`;
