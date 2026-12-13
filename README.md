@@ -5,6 +5,8 @@ It uses official figures from the Haut-Commissariat au Plan (HCP).
 
 ![The map of Morocco, with a dish of spice for each of 18 cities](docs/map.jpg)
 
+**Live site: [souk-pulse.vercel.app](https://souk-pulse.vercel.app)**
+
 ## What is on the page
 
 - **A 3D journey.** Scroll from 2017 to today over a map of Morocco. Each city is a dish of spice, and the heap grows with prices.
