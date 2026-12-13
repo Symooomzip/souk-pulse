@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Souk Pulse · نبض السوق</title>
+  <meta name="description" content="How much more Moroccans pay than in 2017, city by city, from official HCP price data.">
+  <meta name="theme-color" content="#2440c8">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3 L28 27 Q16 31 4 27 Z' fill='%23f4b41a'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=Permanent+Marker&family=Reem+Kufi:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <a class="skip" href="#explore">Skip to the data</a>
+
+  <section id="journey" class="journey" aria-label="A scroll journey through ten years of prices">
+    <div class="j-stage">
+      <canvas id="journey-canvas" aria-hidden="true"></canvas>
+      <div class="j-labels" id="journey-labels" aria-hidden="true"></div>
+      <p class="j-year" id="journey-year" aria-hidden="true"></p>
+      <p class="j-price" id="journey-price" aria-hidden="true"></p>
+    </div>
+    <div class="j-steps">
+      <article class="j-step j-intro">
+        <div class="j-card">
+          <h1>
+            <span class="title">Souk Pulse</span>
+            <span class="title-ar" lang="ar" dir="rtl">نبض السوق</span>
+          </h1>
+          <p>Ten years of Moroccan prices, city by city. Each spice cone is one of the 18 cities in the official price survey. Scroll to travel.</p>
+        </div>
+      </article>
+      <article class="j-step">
+        <div class="j-card">
+          <h2>2017 to today</h2>
+          <p>Watch prices pile up as the years run. By October 2026, every one of the 18 cities pays at least 19% more than in 2017.</p>
+          <p class="j-note">Every city starts 2017 with the same small heap; what is added is the rise in all consumer prices. 2018 and 2019 are filled in between 2017 and 2020, which HCP did not publish by city.</p>
+        </div>
+      </article>
+      <article class="j-step">
+        <div class="j-card">
+          <h2>Guelmim, the steepest climb</h2>
+          <p>The gateway to the Sahara pays 29.1% more than in 2017, the biggest rise of all 18 cities. Laâyoune follows at 27.4%.</p>
+        </div>
+      </article>
+      <article class="j-step">
+        <div class="j-card">
+          <h2>The calm north</h2>
+          <p>Meknès, Settat, Casablanca and Rabat rose least, by about a fifth: nearly ten points less than Guelmim.</p>
+        </div>
+      </article>
+      <article class="j-step j-tall">
+        <div class="j-card">
+          <h2>And the harira?</h2>
+          <p>Ramadan's soup, priced from the official index of each ingredient. Watch them go into the pot, each with how much its price rose since 2017. Dates and boiled eggs come on the side.</p>
+        </div>
+      </article>
+      <article class="j-step j-tall">
+        <div class="j-card">
+          <h2>Eight Ramadans later</h2>
+          <p>The pot for four that cost about 41 DH in 2017 costs about 56 DH today, 37% more. The soup rises with the years.</p>
+        </div>
+      </article>
+      <article class="j-step">
+        <div class="j-card">
+          <h2>Your turn</h2>
+          <p>Every city, every food group and every month is below, with the numbers behind each cone.</p>
+          <p><a class="j-cta" href="#explore">Explore the data</a></p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <header class="hero" id="explore">
+    <div class="hero-text">
+      <h1 class="hero-title">
+        <span class="title">Souk Pulse</span>
+        <span class="title-ar" lang="ar" dir="rtl">نبض السوق</span>
+      </h1>
+      <h2 class="explore-title">Every city, up close</h2>
+      <p class="lede">How much more Moroccans pay than in 2017, city by city. Each spice cone rises with prices.</p>
+
+      <dl class="extremes" id="extremes" aria-live="polite"></dl>
+
+      <p class="how">Cone height: rise in consumer prices since the 2017 average. Hotter colour, bigger rise. Point at a cone, or tab through the cities.</p>
+    </div>
+
+    <figure class="map-wrap">
+      <svg id="map" role="group" aria-label="Map of Morocco with one cone per city"></svg>
+      <div class="tag" id="tag" hidden></div>
+      <figcaption id="map-source"></figcaption>
+    </figure>
+  </header>
+
+  <main id="story">
+    <section class="chapter kraft" aria-labelledby="ch1">
+      <div class="chapter-head">
+        <h2 id="ch1">The food bill, month by month</h2>
+        <p>Food prices jumped by a quarter in 2022 and 2023, far faster than everything else, and never came back down. Each crescent marks the start of Ramadan, when the basket usually gets dearer.</p>
+      </div>
+      <div class="chart" id="chart"></div>
+      <p class="source" id="chart-source"></p>
+    </section>
+
+    <section class="chapter blue" aria-labelledby="ch2">
+      <div class="chapter-head">
+        <h2 id="ch2">Not everything rose the same</h2>
+        <p id="dearer-lede">Some staples barely moved while others took off. Pick a year to see the shelf reshuffle.</p>
+      </div>
+      <div class="years" role="radiogroup" aria-label="Year" id="dearer-years"></div>
+      <div class="stall" id="stall"></div>
+      <p class="source">Each bar: rise in the item's price index since its 2017 average. The line marks all food. Source: HCP annual consumer price index, food sub-groups.</p>
+    </section>
+
+    <section class="chapter saffron" aria-labelledby="ch3">
+      <div class="dish-head" id="dish-head">
+        <h2 id="ch3"><span id="dish-name">Harira</span> <span id="dish-arabic" lang="ar" dir="rtl">الحريرة</span></h2>
+        <p id="dish-about"></p>
+      </div>
+      <div class="dish-slide" id="dish-slide">
+        <button type="button" id="dish-prev" aria-label="Previous dish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="rail"><input type="range" id="dish-range" min="1" max="10" step="1" value="1" aria-label="Dish"></div>
+        <button type="button" id="dish-next" aria-label="Next dish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="harira">
+        <div class="harira-text">
+          <p class="harira-big" aria-live="polite">
+            <span id="harira-price"></span>
+            <span class="harira-for" id="harira-for"></span>
+          </p>
+          <p id="harira-then"></p>
+          <details class="basket">
+            <summary>What is in the basket</summary>
+            <ul id="dish-basket"></ul>
+            <p>Prices marked ~ are our estimates.</p>
+          </details>
+          <p class="source">Quantities are our own home recipes. Meat, chicken, sardine, egg and tomato prices come from the Moroccan press, August to November 2026. The change since 2017 uses the HCP annual index of each food group, up to 2025.</p>
+        </div>
+        <figure class="bowl" id="bowl"></figure>
+      </div>
+    </section>
+
+    <section class="chapter kraft" aria-labelledby="ch4">
+      <div class="chapter-head">
+        <h2 id="ch4">Your city, year by year</h2>
+        <p id="city-lede">Pick a city to follow it against the other seventeen.</p>
+      </div>
+      <div class="chips" role="radiogroup" aria-label="City" id="city-chips"></div>
+      <div class="chart" id="city-chart"></div>
+      <p class="source">All consumer prices, yearly average, 2017 = 100. HCP did not publish 2018 and 2019 city averages on this base, so that stretch is drawn dashed. 2026* covers January to October. Clicking a cone on the map also picks its city here. Source: HCP yearly and monthly price notes.</p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="foot-band" aria-hidden="true"></div>
+    <div class="foot-in">
+      <div class="foot-who">
+        <p class="foot-by">Built by <span>Fakir Mohammed</span></p>
+        <div class="foot-links">
+          <a class="foot-git foot-site" href="https://symo-portfolio.pages.dev" target="_blank" rel="noopener">See my portfolio</a>
+          <a class="foot-git" href="https://github.com/Symooomzip" target="_blank" rel="noopener">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.580 0 0 3.580 0 8c0 3.540 2.290 6.530 5.470 7.590.4.070.550-.170.550-.380 0-.190-.010-.820-.010-1.490-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.200-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.200-.360-1.020.080-2.120 0 0 .670-.210 2.200.820.640-.180 1.320-.270 2-.270s1.360.090 2 .270c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480 0 1.070-.010 1.930-.010 2.200 0 .210.150.460.550.380A8.010 8.010 0 0 0 16 8c0-4.420-3.580-8-8-8z"/></svg>
+            Symooomzip on GitHub
+          </a>
+        </div>
+      </div>
+      <nav class="foot-nav" aria-label="Sections">
+        <h2>On this page</h2>
+        <ul>
+          <li><a href="#explore">The map of 18 cities</a></li>
+          <li><a href="#ch1">The food bill</a></li>
+          <li><a href="#ch2">What rose the most</a></li>
+          <li><a href="#ch3">Ten dishes, priced</a></li>
+          <li><a href="#ch4">Your city</a></li>
+        </ul>
+      </nav>
+      <div class="foot-data">
+        <h2>Where the numbers come from</h2>
+        <p>The price index is from the <a href="https://www.hcp.ma" target="_blank" rel="noopener">Haut-Commissariat au Plan</a> (HCP), where 100 is the 2017 average. Dish costs in dirhams are our own estimates.</p>
+        <p>A personal project, not an official HCP site.</p>
+      </div>
+    </div>
+    <div class="foot-end">
+      <p><span class="foot-name">Souk Pulse</span> <span lang="ar" dir="rtl">نبض السوق</span></p>
+      <a href="#journey">Back to the top</a>
+    </div>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

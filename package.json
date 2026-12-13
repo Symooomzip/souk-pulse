@@ -1,0 +1,19 @@
+{
+  "name": "souk-pulse",
+  "description": "How food prices move across Moroccan cities, told with official HCP data.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "data": ".venv/Scripts/python pipeline/build_data.py"
+  },
+  "type": "module",
+  "devDependencies": {
+    "vite": "^6.4.6"
+  },
+  "dependencies": {
+    "gsap": "^3.15.1",
+    "three": "^0.187.0"
+  },
+  "private": true
+}
