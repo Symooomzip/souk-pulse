@@ -1,6 +1,7 @@
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
+import { webgl } from "./device.js";
 import { mountDearer } from "./dearer.js";
 import { mountHarira } from "./harira.js";
 import { mountCities } from "./cities.js";
@@ -250,23 +251,16 @@ async function drawChart() {
 const load = async (name) => (await fetch(`${import.meta.env.BASE_URL}data/${name}.json`)).json();
 
 // The 3D journey needs WebGL and motion; otherwise the flat map opens the page.
-const webglAvailable = () => {
-  try {
-    const c = document.createElement("canvas");
-    return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
-  } catch {
-    return false;
-  }
-};
-const use3d = webglAvailable() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const use3d = webgl() && !matchMedia("(prefers-reduced-motion: reduce)").matches;
 document.documentElement.classList.toggle("has-3d", use3d);
 if (!use3d) document.getElementById("journey").remove();
+const journey = use3d && import("./journey.js");                // fetched along with the data, not after it
 
 drawMap();
 mountZelligeAccent(document.getElementById("explore"));
 drawChart();
 Promise.all([load("cities"), load("national"), load("food")]).then(([cities, national, food]) => {
-  if (use3d) import("./journey.js").then(({ mountJourney }) => { mountJourney({ cities, food }); ScrollTrigger.refresh(); });
+  journey && journey.then(({ mountJourney }) => { mountJourney({ cities, food }); ScrollTrigger.refresh(); });
   mountDearer(food, national);
   mountZelligeWall(document.querySelector(".chapter.blue"));
   mountHarira(food);

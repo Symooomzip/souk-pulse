@@ -5,6 +5,7 @@ import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { gsap } from "gsap";
 import { buildPlate } from "./harira-bowl.js";
+import { breathe } from "./device.js";
 import { DISHES } from "./dishes.js";
 import { broken, buildKhobz, fibres, grain, kitchen, matter, noise, pool, rand, texture, wheel } from "./dish-matter.js";
 import { KINDS, paintBroth, paintCrust, paintGlaze, paintGrain, paintInside, paintOutside, paintSheets } from "./dish-parts.js";
@@ -76,7 +77,7 @@ function buildLayer(form, { kind }, level, tones, fills, broth, thin) {
   });
   faces.setIndex(index);
   const mesh = new THREE.Mesh(faces, matter({
-    vertexColors: true, map: fills[spec.matrix ?? "broth"], bumpMap: fills[spec.matrix ?? "broth"], bumpScale: 2,
+    vertexColors: true, map: fills[spec.matrix ?? "broth"](), bumpMap: fills[spec.matrix ?? "broth"](), bumpScale: 2,
     roughness: spec.dry ? 0.85 : 0.36, clearcoat: spec.dry ? 0 : 0.4, clearcoatRoughness: 0.3, side: THREE.DoubleSide,
   }));
   mesh.frustumCulled = false;
@@ -381,11 +382,12 @@ export function mountDish(stage) {
   canvas.setAttribute("role", "img");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   stage.prepend(canvas);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;        // asking makes the page wait for the graphics card
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   scene.environment = kitchen(renderer);
@@ -393,7 +395,7 @@ export function mountDish(stage) {
   const sun = new THREE.DirectionalLight("#fff6ea", 2.7);        // the window: high, from the left
   sun.position.set(-3.4, 6.2, 4.2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(small ? 2048 : 4096, small ? 2048 : 4096);
+  sun.shadow.mapSize.set(small ? 1536 : 4096, small ? 1536 : 4096);
   Object.assign(sun.shadow.camera, { left: -4.4, right: 4.4, top: 4.2, bottom: -4.2, near: 1, far: 16 });
   sun.shadow.normalBias = 0.015;
   sun.shadow.radius = 4;
@@ -405,11 +407,8 @@ export function mountDish(stage) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const fills = {};
-  for (const [name, paint] of [["broth", paintBroth], ["grain", paintGrain], ["sheets", paintSheets]]) {
-    fills[name] = texture(1024, 1024, paint);
-    fills[name].wrapS = fills[name].wrapT = THREE.RepeatWrapping;
-  }
+  const paints = { broth: () => texture(1024, 1024, paintBroth), grain: () => texture(1024, 1024, paintGrain), sheets: () => texture(1024, 1024, paintSheets) };
+  const fills = Object.fromEntries(Object.keys(paints).map((k) => [k, () => pool(paints[k])]));
 
   /* what stands next to a dish: where, how large, and the points its labels hold on to */
   const loaves = () => buildKhobz(small);
@@ -450,6 +449,7 @@ export function mountDish(stage) {
       lid.position.set(1.75, GROUND, -3.1);
       whole.add(lid);
     }
+    whole.visible = false;
     scene.add(whole);
     return { whole, turntable, body, form, layers, perPoint, strata, surface, side };
   };
@@ -457,6 +457,7 @@ export function mountDish(stage) {
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
   const view = { yaw: -0.3, side: 0, pitch: 0.46, spin: 0 };
   const state = { values: [] };
+  let pending = null;                                          // the dish being made ready
   let now = null;                                              // the dish on the table
   let dirty = true, visible = false, mids = [], onFrame = null;
 
@@ -516,7 +517,7 @@ export function mountDish(stage) {
     camera.updateMatrixWorld();
     turntable.updateMatrixWorld();
     if (composer) composer.render(); else renderer.render(scene, camera);
-    onFrame?.({
+    if (!pending) onFrame?.({
       beside: side && Object.fromEntries(Object.entries(side.holds).map(([k, h]) => [k, hold(h)])),
       mids: mids.map((y) => spot(y, 0, 0, form.dome > 0.1 ? 0.72 : 1)),
       mark: spot(form.fill, 1, form.wall),
@@ -544,7 +545,7 @@ export function mountDish(stage) {
   const ray = new THREE.Raycaster(), finger = new THREE.Vector2();
   const touched = () => { greeting?.kill(); stage.classList.add("turned"); };
   canvas.addEventListener("pointerdown", (e) => {
-    if (e.button) return;
+    if (e.button || !now) return;
     dragging = true; view.spin = 0; last = [e.clientX, e.clientY];
     const box = canvas.getBoundingClientRect();
     finger.set(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2);
@@ -578,22 +579,39 @@ export function mountDish(stage) {
     view.pitch = clamp(view.pitch + step[1], 0.02, 1.15);
     dirty = true;
   });
-  /* while nothing else happens, get the shapes of the other dishes ready, one at a time */
-  const warm = () => {
-    const jobs = [];
-    const all = (list) => list.forEach((p) => { for (let i = 0; i < (p.of ?? 1); i++) jobs.push([p.geo, i]); });
-    for (const [id, dish] of Object.entries(DISHES)) {
-      all(TOPPINGS[id]);
-      for (const look of Object.values(dish.looks)) if (KINDS[look.kind]) all(KINDS[look.kind].parts);
-      jobs.push([surfaceOf(id), 0]);
+  /* everything a dish needs that takes time to make, as single small jobs */
+  const jobsFor = (id) => {
+    const jobs = [[wheel, 0], [broken, 0], [grain, 0], [fibres, 0]];
+    const all = (list) => list.forEach((part) => { for (let i = 0; i < (part.of ?? 1); i++) jobs.push([part.geo, i]); });
+    all(TOPPINGS[id]);
+    for (const look of Object.values(DISHES[id].looks)) if (KINDS[look.kind]) { all(KINDS[look.kind].parts); jobs.push([paints[KINDS[look.kind].matrix ?? "broth"], 0]); }
+    jobs.push([surfaceOf(id), 0]);
+    if (DISHES[id].side === "bread") jobs.push([loaves, 0]);
+    return jobs;
+  };
+  /* does them a few milliseconds at a time, so the page keeps scrolling */
+  const prepare = async (id) => {
+    await breathe();
+    let since = performance.now();
+    for (const job of jobsFor(id)) {
+      pool(...job);
+      if (performance.now() - since > 8) { await breathe(); since = performance.now(); }
     }
-    jobs.push([loaves, 0]);
-    const later = window.requestIdleCallback ?? ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 60));
-    const next = (idle) => {
-      do { const job = jobs.shift(); if (job) pool(...job); } while (jobs.length && idle.timeRemaining() > 6);
-      if (jobs.length) later(next);
+  };
+  /* while nothing else happens, get other dishes ready: all of them, or on a phone only the next one */
+  const ids = Object.keys(DISHES);
+  const later = window.requestIdleCallback ?? ((fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 60));
+  let waiting = [];
+  const warm = (id) => {
+    const at = ids.indexOf(id), idle = !waiting.length;
+    const next = small ? [ids[(at + 1) % ids.length]] : idle && !warmed ? ids : [];
+    waiting.push(...next.flatMap(jobsFor));
+    warmed = true;
+    const step = (free) => {
+      do { const job = waiting.shift(); if (job) pool(...job); } while (waiting.length && free.timeRemaining() > 6);
+      if (waiting.length) later(step);
     };
-    later(next);
+    if (idle && waiting.length) later(step);
   };
   let warmed = false;
 
@@ -608,20 +626,33 @@ export function mountDish(stage) {
   return {
     set onFrame(fn) { onFrame = fn; dirty = true; },
     describe(label) { canvas.setAttribute("aria-label", label); },
-    load(id, layers, values) {
+    /* the dish on the table stays until the next one is ready */
+    async load(id, layers, values) {
       state.run?.kill();
       greeting?.kill();
-      if (!built.has(id)) built.set(id, build(id, layers));
+      const mine = (pending = { values });
+      if (!built.has(id)) {
+        await prepare(id);
+        if (pending !== mine) return;
+        built.set(id, build(id, layers));
+        if (small) {                                           // the graphics card gets ready on its own time
+          await breathe();
+          await renderer.compileAsync(scene, camera);
+          if (pending !== mine) return;
+        }
+      }
+      pending = null;
       now = built.get(id);
       for (const d of built.values()) d.whole.visible = d === now;
       Object.assign(view, { yaw: -0.3, pitch: 0.46, spin: 0, side: now.side?.turn ?? 0 });
-      state.values = values;
+      state.values = mine.values;
       stack();
       greeted = false;
       greet();
-      if (!warmed) { warmed = true; setTimeout(warm, still ? 300 : 2600); }      // after the first dish has swung round
+      setTimeout(warm, still ? 300 : 2600, id);                // after the dish has swung round
     },
     show(values, duration) {
+      if (pending) { pending.values = values; return; }
       const from = [...state.values];
       const t = { t: 0 };
       state.run?.kill();

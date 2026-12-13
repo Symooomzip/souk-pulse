@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
+import { phone } from "./device.js";
+
 /*
   The harira in the 3D journey: a zellige-glazed bowl with a shiny soup, and a small plate
   with dates, boiled eggs and khobz beside it. Ingredients drop into the pot one group at a
@@ -23,7 +25,7 @@ function canvasTexture(w, h, paint, srgb = true) {
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = phone ? 4 : 8;
   return t;
 }
 
@@ -538,6 +540,27 @@ export function buildHarira({ small, food }) {
     return m;
   }), -0.008, 1.1);
 
+  /*
+    Over a hundred pieces float in the pot. Each keeps its own place, but pieces of the same shape
+    and stuff are drawn together in one go. The single pieces only know their parent: they are not
+    its children, so the renderer never sees them.
+  */
+  const crowds = new Map();
+  for (const o of Object.values(groups).flat()) {
+    floating.remove(o);
+    o.parent = floating;
+    const same = `${o.geometry.uuid} ${o.material.uuid}`;
+    if (!crowds.has(same)) crowds.set(same, []);
+    crowds.get(same).push(o);
+  }
+  const drawn = [...crowds.values()].map((pieces) => {
+    const m = new THREE.InstancedMesh(pieces[0].geometry, pieces[0].material, pieces.length);
+    m.castShadow = pieces[0].castShadow;
+    m.frustumCulled = false;
+    floating.add(m);
+    return { m, pieces };
+  });
+
   const { plate, dates, eggs } = buildPlate({ small });
   root.add(plate);
 
@@ -624,20 +647,23 @@ export function buildHarira({ small, food }) {
   const ings = Object.fromEntries(food.harira.ingredients.map((i) => [i.group, i]));
   const potWeight = POT.reduce((s, k) => s + ings[k].weight, 0);
   const L2017 = 0.34;
-  const clock = new THREE.Clock();
+  const start = performance.now();
+  let settled = null;
 
   function update({ potT, sideT, index }) {
-    const time = clock.getElapsedTime();
+    const time = (performance.now() - start) / 1000;
     let level = 0;
     let current = null;
     if (potT > 0) {
       const key = POT[Math.min(POT.length - 1, Math.floor(potT * POT.length))];
       current = { key, objects: groups[key] };
     }
+    const falling = settled !== potT;                    // nothing falls: the pieces can stay as they are
+    settled = potT;
     POT.forEach((key, k) => {
       const d = clamp01(potT * POT.length - k);
       level += (ings[key].weight / potWeight) * d;
-      for (const o of groups[key]) {
+      if (falling) for (const o of groups[key]) {
         const local = clamp01((d - o.userData.delay) / (1 - o.userData.delay));
         o.visible = local > 0;
         if (!o.visible) continue;
@@ -646,6 +672,13 @@ export function buildHarira({ small, food }) {
         o.rotation.y = o.userData.spin + fall * 2.5;
       }
     });
+    if (falling) for (const { m, pieces } of drawn) {
+      let n = 0;
+      for (const o of pieces) if (o.visible) { o.updateMatrix(); m.setMatrixAt(n++, o.matrix); }
+      m.count = n;
+      m.visible = n > 0;
+      m.instanceMatrix.needsUpdate = true;
+    }
     level = 0.04 + (L2017 - 0.04) * level;
     if (index) level = L2017 * (index / 100);            // years phase: the level follows the index
     const lvl = Math.min(level, BOWL.depth - 0.05);

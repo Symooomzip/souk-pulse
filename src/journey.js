@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { breathe } from "./device.js";
 import { buildHarira } from "./harira-bowl.js";
 import { buildSpices } from "./spice.js";
 import { zelligeTextures } from "./zellige.js";
@@ -60,7 +61,7 @@ function cityValue(city, t) {
   return known(STOPS[i]) * (1 - f) + known(STOPS[i + 1]) * f;
 }
 
-export function mountJourney({ cities, food }) {
+export async function mountJourney({ cities, food }) {
   const section = document.getElementById("journey");
   const canvas = document.getElementById("journey-canvas");
   const labelLayer = document.getElementById("journey-labels");
@@ -68,13 +69,15 @@ export function mountJourney({ cities, food }) {
   const priceHud = document.getElementById("journey-price");
   const small = matchMedia("(max-width: 760px)").matches;
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !small, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.25 : 1.75));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const best = Math.min(window.devicePixelRatio, small ? 2 : 1.75);
+  renderer.setPixelRatio(best);
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;        // asking makes the page wait for the graphics card
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = !small;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#1a2f9a");
@@ -106,6 +109,8 @@ export function mountJourney({ cities, food }) {
   table.receiveShadow = true;
   scene.add(table);
 
+  await breathe();                       // built in steps, so the page can paint and scroll in between
+
   // the map board
   const { width, height, d } = cities.map;
   const cx = width / 2;
@@ -130,6 +135,7 @@ export function mountJourney({ cities, food }) {
   // the cones: a dish of spice for each city
   const spices = buildSpices({ small });
   const heat = new THREE.Color();
+  await breathe();
   const rises = cities.cities.map((c) => c.index - 100);
   const lo = Math.min(...rises);
   const hi = Math.max(...rises);
@@ -150,9 +156,11 @@ export function mountJourney({ cities, food }) {
     label.className = "j-label";
     label.innerHTML = `<b>${city.name}</b><span></span>`;
     labelLayer.appendChild(label);
-    return { city, spice, mesh, at: spice.root.position, label, value: 100 };
+    return { city, spice, mesh, at: spice.root.position, label, figure: label.querySelector("span"), value: 100 };
   });
   const byName = Object.fromEntries(cones.map((c) => [c.city.name, c]));
+
+  await breathe();
 
   // the harira: zellige bowl, soup, and a plate of dates, eggs and khobz
   const harira = buildHarira({ small, food });
@@ -165,6 +173,48 @@ export function mountJourney({ cities, food }) {
   const hIndex = Object.fromEntries(food.harira.years.map((y) => [y.year, y.index]));
   const lastYear = hYears[hYears.length - 1];
   const signed = (v) => { const r = Math.round(v); return r === 0 ? "0%" : `${r > 0 ? "+" : "−"}${Math.abs(r)}%`; };
+
+  await breathe();
+  if (small) {
+    /* Phones draw without real shadows: a soft dark patch is painted once under each thing. */
+    const patch = (w, h, paint) => {
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      paint(c.getContext("2d"));
+      return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false });
+    };
+    const round = patch(128, 128, (g) => {
+      const fade = g.createRadialGradient(64, 64, 20, 64, 64, 64);
+      fade.addColorStop(0, "rgba(34,16,6,.75)"); fade.addColorStop(0.45, "rgba(34,16,6,.5)"); fade.addColorStop(1, "rgba(34,16,6,0)");
+      g.fillStyle = fade; g.fillRect(0, 0, 128, 128);
+    });
+    const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const under = [...cones.map((c) => [c.at.x + 0.07, BOARD + 0.048, c.at.z - 0.05, 1.12]), [BOWL_AT.x + 0.2, 0.012, BOWL_AT.z - 0.2, 5.4]];
+    const patches = new THREE.InstancedMesh(flat, round, under.length);
+    const m = new THREE.Matrix4();
+    under.forEach(([x, y, z, size], i) => patches.setMatrixAt(i, m.makeScale(size, 1, size).setPosition(x, y, z)));
+    patches.frustumCulled = false;
+    patches.renderOrder = 1;
+    // the board's own shadow: its outline, blurred, a little away from the light
+    const span = 18, px = 512 / span;
+    const edge = new THREE.Mesh(flat, patch(512, 512, (g) => {
+      g.shadowColor = "rgba(34,16,6,.8)"; g.shadowBlur = 14; g.shadowOffsetX = 1000;       // only the shadow lands on the canvas
+      for (const s of shapes) {
+        g.beginPath();
+        s.getPoints().forEach(({ x, y }, i) => g[i ? "lineTo" : "moveTo"](256 + x * px - 1000, 256 - y * px));
+        g.fill();
+      }
+    }));
+    edge.scale.set(span, 1, span);
+    edge.position.set(0.14, 0.01, -0.12);
+    scene.add(patches, edge);
+    // one coat of glaze instead of two, and no relief too fine to see at this size
+    scene.traverse(({ material }) => [material].flat().forEach((m) => {
+      if (!m?.isMeshPhysicalMaterial) return;
+      m.roughness *= 1 - 0.3 * m.clearcoat;
+      m.clearcoat = 0; m.sheen = 0; m.bumpMap = null;
+    }));
+  }
 
   // camera stops: [position, target]
   const at = (name, dx, dy, dz) => {
@@ -191,14 +241,23 @@ export function mountJourney({ cities, food }) {
 
   const camPos = new THREE.Vector3();
   const camTarget = new THREE.Vector3();
-  let progress = 0;
+  let progress = 0;                      // where the page is
+  let shown = 0;                         // where the camera is: it glides after the page
   let lastStep = -1;
+  let dirty = true, ready = false, length = 1, W = 1, H = 1;
+  const write = (node, html) => { if (node.kept !== html) node.innerHTML = node.kept = html; };
+  /* reading a size makes the browser lay the page out again, so ask only when the text gets longer or shorter */
+  const sizeOf = (node, text) => {
+    if (node.sized !== `${text.length} ${W}`) { node.sized = `${text.length} ${W}`; node.w = node.offsetWidth; node.h = node.offsetHeight; }
+    return node;
+  };
 
   /* each card is a stop; tall cards (.j-tall) hold the camera while something plays out */
   let anchors = [];
   const measure = () => {
     const vh = window.innerHeight;
     anchors = [];
+    length = Math.max(1, section.offsetHeight - vh);
     section.querySelectorAll(".j-step").forEach((a, k) => {
       if (a.classList.contains("j-tall")) {
         anchors.push([a.offsetTop, k], [a.offsetTop + a.offsetHeight - vh, k]);
@@ -220,8 +279,9 @@ export function mountJourney({ cities, food }) {
   };
 
   const resize = () => {
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
+    const w = (W = canvas.clientWidth);
+    const h = (H = canvas.clientHeight);
+    dirty = true;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.fov = w / h < 0.8 ? 58 : 40;          // portrait screens need a wider lens
@@ -238,7 +298,7 @@ export function mountJourney({ cities, food }) {
   const v = new THREE.Vector3();
   const update = () => {
     const n = KEYS.length - 1;
-    const where = locate(progress * Math.max(1, section.offsetHeight - window.innerHeight));
+    const where = locate(shown * length);
     const pos = Math.min(n, where.pos);
     const i = Math.min(n - 1, Math.floor(pos));
     const t = pos - i;
@@ -259,7 +319,7 @@ export function mountJourney({ cities, food }) {
       c.spice.glow(focused && step === 2);
     }
     const stop = STOPS[Math.round(yearT)];
-    yearHud.textContent = stop === "now" ? `October ${cities.month.slice(0, 4)}` : stop;
+    write(yearHud, stop === "now" ? `October ${cities.month.slice(0, 4)}` : String(stop));
     yearHud.classList.toggle("show", where.raw > 0.2 && where.raw < 1.65);
 
     // the harira: ingredients drop in at stop 4, the years run at stop 5
@@ -275,31 +335,30 @@ export function mountJourney({ cities, food }) {
     const landing = harira.update({ potT, sideT, index: inYears ? smoothIndex : 0 });
     const shownYear = hYears[Math.round(yPos)];
     if (inYears) {
-      priceHud.innerHTML = `<b>${Math.round((hIndex[shownYear] / 100) * food.dishes[0].in2017)} DH</b><span>in ${shownYear}, harira for four, with dates and eggs</span>`;
+      write(priceHud, `<b>${Math.round((hIndex[shownYear] / 100) * food.dishes[0].in2017)} DH</b><span>in ${shownYear}, harira for four, with dates and eggs</span>`);
     } else {
       const sofar = food.harira.ingredients.reduce((s, ing) => {
         const p = ["Viandes fraîches", "Legumes frais", "Légumineuses sèches", "Produits à base de céréale", "Autres plantes aromatiques", "Huiles"].indexOf(ing.group);
         const d = p >= 0 ? clamp01(potT * 6 - p) : clamp01(sideT * 2 - (ing.group === "Fruits secs" ? 0 : 1));
         return s + ing.weight * d;
       }, 0);
-      priceHud.innerHTML = `<b>${Math.round(sofar * food.dishes[0].in2017)} DH</b><span>harira for four at 2017 prices, so far</span>`;
+      write(priceHud, `<b>${Math.round(sofar * food.dishes[0].in2017)} DH</b><span>harira for four at 2017 prices, so far</span>`);
     }
     priceHud.classList.toggle("show", where.raw > 3.9 && where.raw < 5.4 && (potT > 0 || inYears));
 
     // labels follow their cones, then get nudged apart so none overlap
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
+    const w = W, h = H;
     const boxes = [];
     for (const c of cones) {
       const show = FOCUS[step].includes(c.city.name);
       c.label.classList.toggle("show", show);
       if (!show) continue;
-      c.label.querySelector("span").textContent = `+${(c.value - 100).toFixed(1)}%`;
+      const text = `+${(c.value - 100).toFixed(1)}%`;
+      write(c.figure, text);
       v.copy(c.at);
       v.y += c.mesh.scale.y * DISH + 0.3;
       v.project(camera);
-      const bw = c.label.offsetWidth;
-      const bh = c.label.offsetHeight;
+      const { w: bw, h: bh } = sizeOf(c.label, text);
       boxes.push({ el: c.label, x: ((v.x + 1) / 2) * w - bw / 2, y: ((1 - v.y) / 2) * h - bh, w: bw, h: bh, up: true });
     }
     // the tag of whatever is landing in the pot or on the plate
@@ -308,14 +367,15 @@ export function mountJourney({ cities, food }) {
     if (showTag) {
       const ing = landing.ingredient;
       const html = `<b>${ing.label}</b><span>${signed(ing.years[lastYear] - 100)} since 2017</span>`;
-      if (hTag.innerHTML !== html) hTag.innerHTML = html;
+      write(hTag, html);
       const box = new THREE.Box3();
       landing.objects.forEach((o) => { if (o.visible) box.expandByObject(o); });
       if (!box.isEmpty()) {
         box.getCenter(v);
         v.y = box.max.y + 0.25;
         v.project(camera);
-        boxes.push({ el: hTag, x: ((v.x + 1) / 2) * w - hTag.offsetWidth / 2, y: ((1 - v.y) / 2) * h - hTag.offsetHeight - 6, w: hTag.offsetWidth, h: hTag.offsetHeight, up: true });
+        const { w: bw, h: bh } = sizeOf(hTag, html);
+        boxes.push({ el: hTag, x: ((v.x + 1) / 2) * w - bw / 2, y: ((1 - v.y) / 2) * h - bh - 6, w: bw, h: bh, up: true });
       }
     }
     spread(boxes);
@@ -325,27 +385,67 @@ export function mountJourney({ cities, food }) {
       lastStep = step;
       section.dataset.step = step;
     }
-    renderer.render(scene, camera);
+    steaming = where.raw > 3.3 && where.raw < 5.9;
+    if (ready) renderer.render(scene, camera);
   };
+  let steaming = false;
 
-  // render only while the journey is on screen
-  let running = false;
-  const loop = () => {
+  /*
+    Draw only when something moved: the page, the screen, or the steam over the bowl. If the phone
+    cannot keep up, the picture is a little less sharp while it moves, and sharp again once it rests.
+  */
+  let quick = best, sharpness = best, movedAt = 0;
+  const focus = (value) => {
+    if (value === sharpness) return;
+    renderer.setPixelRatio(sharpness = value);
+    dirty = true;
+  };
+  let running = false, before = 0, drawnAt = 0, slow = 0, busy = 0;
+  const loop = (now) => {
     if (!running) return;
-    update();
     requestAnimationFrame(loop);
+    const gap = Math.min(100, now - before);
+    before = now;
+    const left = progress - shown;
+    const moving = Math.abs(left) > 0.00002;
+    if (moving) { movedAt = now; focus(quick); } else if (now - movedAt > 180) focus(best);
+    if (!ready || !(moving || dirty || (steaming && now - drawnAt > (small ? 40 : 15)))) { busy = 0; return; }
+    shown = moving ? shown + left * (1 - Math.exp(-gap / 70)) : progress;
+    dirty = false;
+    drawnAt = now;
+    update();
+    if (!moving) { busy = 0; return; }
+    busy += 1;                                                // frames in a row
+    if (busy > 4) slow = slow * 0.95 + gap * 0.05;
+    if (busy > 40 && slow > 24 && quick > 1.3) {
+      quick = Math.max(1.3, quick * 0.82);
+      slow = 16; busy = 0;
+    }
   };
   new IntersectionObserver(([entry]) => {
     const was = running;
     running = entry.isIntersecting;
-    if (running && !was) loop();
+    if (running && !was) { dirty = true; requestAnimationFrame(loop); }
   }).observe(section);
 
   ScrollTrigger.create({
-    trigger: section, start: "top top", end: "bottom bottom", scrub: true,
+    trigger: section, start: "top top", end: "bottom bottom",
     onUpdate: (self) => { progress = self.progress; },
+    onRefresh: (self) => { progress = self.progress; dirty = true; measure(); },
   });
 
-  update();
+  /* The graphics card prepares everything first, without holding up the page; then the picture fades in. */
+  (async () => {
+    update();
+    const maps = new Set();
+    scene.traverse(({ material }) => [material].flat().forEach((m) => m && ["map", "bumpMap"].forEach((k) => m[k] && maps.add(m[k]))));
+    await breathe();
+    for (const map of maps) { renderer.initTexture(map); await breathe(); }
+    await renderer.compileAsync(scene, camera);
+    ready = true;
+    shown = progress;
+    update();
+    canvas.classList.add("ready");
+  })();
   return { renderer };
 }

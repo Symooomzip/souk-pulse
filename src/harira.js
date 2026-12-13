@@ -1,4 +1,5 @@
 import { gsap } from "gsap";
+import { webgl } from "./device.js";
 import { DISHES } from "./dishes.js";
 import { mountTagineSlider } from "./tagine-slider.js";
 
@@ -11,9 +12,6 @@ const el = (name, attrs = {}, parent) => {
 };
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const webgl = () => {
-  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2")); } catch { return false; }
-};
 const dirhams = (v) => (v < 10 ? (Math.round(v * 2) / 2).toString().replace(".", ",") : String(Math.round(v)));   // to the half dirham under 10
 const percent = (v) => (Math.round(v) === 0 ? "0%" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(0)}%`);
 
@@ -114,7 +112,8 @@ function turnableDish(figure) {
     if (mids.length !== inside) return;
     const box = figure.getBoundingClientRect(), at = stage.getBoundingClientRect();
     const beside = key.getBoundingClientRect().left > at.left + at.width * 0.6;
-    rows.forEach((r, i) => {
+    lines.style.visibility = beside ? "" : "hidden";              // under the dish, the list needs no lines
+    if (beside) rows.forEach((r, i) => {
       const from = mids[i] ?? served[looks[ingredients[i].group].beside];
       const x = from.x + at.left - box.left, y = from.y + at.top - box.top;
       const to = r.li.getBoundingClientRect();
@@ -122,7 +121,7 @@ function turnableDish(figure) {
       r.line.setAttribute("points", `${x},${y} ${tx - 22},${ty} ${tx},${ty}`);
       r.dot.setAttribute("cx", x);
       r.dot.setAttribute("cy", y);
-      r.line.style.opacity = r.dot.style.opacity = beside ? from.seen : 0;
+      r.line.style.opacity = r.dot.style.opacity = from.seen;
     });
     mark.style.opacity = level.seen;
     const right = Math.max(level.x + at.left - box.left, mark.offsetWidth + 16 - box.left);   // never off the left of the screen
@@ -139,7 +138,7 @@ function turnableDish(figure) {
     engine = mountDish(stage);
     engine.onFrame = link;
     serve();
-  }, { rootMargin: "900px" });
+  }, { rootMargin: "1600px" });
 
   return {
     load(next, year) {

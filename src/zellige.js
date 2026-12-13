@@ -23,7 +23,7 @@ const GLAZE = {
 const GROUT = "#b9b2a2";
 
 export function zelligeTextures({ small = false, repeat = 7 } = {}) {
-  const size = small ? 1024 : 2048;
+  const size = 2048;
   const color = document.createElement("canvas");
   const relief = document.createElement("canvas");
   color.width = color.height = relief.width = relief.height = size;
@@ -31,7 +31,7 @@ export function zelligeTextures({ small = false, repeat = 7 } = {}) {
   const b = relief.getContext("2d");
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const gap = small ? 1.6 : 2.6;                 // grout width in pixels
+  const gap = small ? 3.2 : 2.6;                 // grout width in pixels
 
   g.fillStyle = GROUT;
   g.fillRect(0, 0, size, size);
@@ -194,7 +194,7 @@ export function zelligeTextures({ small = false, repeat = 7 } = {}) {
   for (const tex of [map, bump]) {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeat, repeat);
-    tex.anisotropy = 8;
+    tex.anisotropy = small ? 6 : 8;
   }
   return { map, bump };
 }

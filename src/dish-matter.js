@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { SimplexNoise } from "three/addons/math/SimplexNoise.js";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 
+import { phone } from "./device.js";
+
 /* The stuff food is made of: real noise, kneaded shapes that darken in their folds, sauces and clay. */
 export const rand = (() => { let s = 23; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
 const simplex = new SimplexNoise({ random: rand });
@@ -12,9 +14,12 @@ export const noise = (x, y, z, octaves = 3) => {
 };
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
 
+/* a phone shows a dish half as large, so half as many steps along each line look the same */
+const steps = (n, least) => (phone ? Math.max(Math.min(n, least), Math.round(n * 0.5)) : n);
+
 /* a ball without seams; `square` pushes it towards a block with soft corners */
 export const ball = (detail = 12, square = 0) => {
-  let g = new THREE.IcosahedronGeometry(1, detail);
+  let g = new THREE.IcosahedronGeometry(1, steps(detail, 3));
   g.deleteAttribute("uv"); g.deleteAttribute("normal");
   g = mergeVertices(g, 1e-4);
   if (square) {
@@ -66,6 +71,7 @@ export const blend = (...stops) => {
 
 /* a body drawn along a curve: size(t) -> [half width, half height] of its section, squash: (a) -> k */
 export const loft = (path, size, { along = 48, around = 28, section = () => 1 } = {}) => {
+  along = steps(along, 10); around = steps(around, 8);
   const curve = new THREE.CatmullRomCurve3(path.map((p) => new THREE.Vector3(...p)));
   const pos = [], index = [], up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3(), top = new THREE.Vector3(), q = new THREE.Vector3();
   for (let i = 0; i <= along; i++) {
@@ -111,13 +117,14 @@ export function texture(w, h, paint, srgb = true) {
   const t = new THREE.CanvasTexture(typeof paint === "function" ? canvasOf(w, h, paint) : paint);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
+  t.anisotropy = phone ? 4 : 8;
   return t;
 }
 /* fills a canvas pixel by pixel from noise that repeats at the edges: pick(n1, n2) -> [r, g, b] */
 export const cloud = (g, w, h, scale, pick, stretch = 1) => {
-  if (w * h > 150000) {                            // noise is slow: work it out small, then enlarge
-    const k = Math.sqrt(130000 / (w * h));
+  const most = phone ? 60000 : 130000;
+  if (w * h > most * 1.15) {                            // noise is slow: work it out small, then enlarge
+    const k = Math.sqrt(most / (w * h));
     g.imageSmoothingQuality = "high";
     g.drawImage(canvasOf(Math.round(w * k), Math.round(h * k), (s, sw, sh) => cloud(s, sw, sh, scale, pick, stretch)), 0, 0, w, h);
     return;
@@ -169,7 +176,7 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   A cooked sauce seen from above. Returns { map, bump, rough }: thick where it is dark and matt,
   thin and shiny where the oil has come up.  { deep, mid, oil, specks, pools, size }
 */
-export function sauce({ deep, mid, oil, herbs = 260, eyes = 260, pools = 0.18, size = 1024, grid = 320 }) {
+export function sauce({ deep, mid, oil, herbs = 260, eyes = 260, pools = 0.18, size = 1024, grid = phone ? 210 : 320 }) {
   const D = rgb(deep), M = rgb(mid), O = rgb(oil);
   const bump = document.createElement("canvas"), rough = document.createElement("canvas");
   
