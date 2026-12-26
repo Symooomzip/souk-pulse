@@ -86,4 +86,4 @@ To rebuild everything from HCP, see the notes at the top of [`pipeline/build_dat
 
 ## Author
 
-Mohammed Fakir: [portfolio](https://symo-portfolio.pages.dev) · [GitHub](https://github.com/Symooomzip)
+Mohammed Fakir: [portfolio](https://mfakir.me) · [GitHub](https://github.com/Symooomzip)
